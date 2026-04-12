@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.pytest_cache/
+*.egg-info/
+.DS_Store
+
+# Generated on each run
+outputs/predictions.csv
+outputs/decisions.csv
+outputs/metrics.json
+
+# Legacy notebook artifacts (superseded by run.py pipeline)
+datasets/
+model_files/
+*.pkl

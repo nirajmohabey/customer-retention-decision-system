@@ -1,0 +1,57 @@
+# Customer Retention Decision System — defaults (assumptions are illustrative; tune for your business)
+
+paths:
+  raw_csv: data/raw/Telco-Customer-Churn.csv
+  output_dir: outputs
+  raw_download_url: https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv
+
+random_seed: 42
+
+split:
+  test_size: 0.2
+  val_size: 0.2  # of remaining after test (i.e. 0.2 * 0.8 = 16% of all); train = 64%
+
+# Columns that must never enter X (IDs, labels, known leakage from extended telco dumps)
+forbidden_feature_substrings:
+  - churn score
+  - churn reason
+  - churn label
+
+smote:
+  enabled: true
+  sampling_strategy: auto  # balance minority to majority on training only, after preprocessing
+
+models:
+  logistic_regression:
+    max_iter: 2000
+    class_weight: null  # SMOTE handles imbalance; set to balanced if smote.enabled: false
+  random_forest:
+    n_estimators: 300
+    max_depth: 12
+    min_samples_leaf: 4
+    class_weight: null
+    n_jobs: 1  # deterministic trees across runs (use -1 for speed if exact bitwise repeat is not needed)
+
+threshold_search:
+  grid_size: 101  # thresholds in [0, 1]
+  # Primary objective for picking operating point on validation (before tiering)
+  objective: expected_value  # or f_beta with beta below
+  f_beta_beta: 1.0
+
+# Business assumptions ($) — documented in README; replace with finance-approved numbers
+business:
+  churn_loss_value: 650.0          # expected gross margin lost if customer churns (illustrative)
+  cost_marketing_campaign: 12.0   # medium tier: email/offer cost per customer
+  cost_retention_program: 120.0   # high tier: call + discount / save team cost per customer
+  # Incremental retain probability if customer would have churned (vs no action)
+  delta_retain_prob_medium: 0.08
+  delta_retain_prob_high: 0.22
+
+decision:
+  # Tier boundaries are learned on validation via grid search (t1 < t2)
+  # Initial search bounds (algorithm refines)
+  t1_min: 0.05
+  t1_max: 0.55
+  t2_min: 0.15
+  t2_max: 0.85
+  grid_steps: 24
