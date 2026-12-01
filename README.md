@@ -2,7 +2,7 @@
 
 ## 1. Executive summary
 
-Production-oriented pipeline that scores churn risk with **leakage-safe** preprocessing, selects between **logistic regression** and **random forest** on a held-out validation set, tunes **retention policy thresholds** under explicit dollar assumptions, and exports **actionable decisions** plus **honest test metrics**. The system is notebook-free, configurable, and runnable in one command.
+Compare logistic regression and random forest on customer churn data, then choose whom to contact using the cost of an offer and the value of retaining a customer.
 
 ## 2. Problem
 
