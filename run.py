@@ -34,7 +34,9 @@ from evaluation.thresholds import (
     grid_search_tier_thresholds,
 )
 from models.train import positive_class_proba, train_logistic_regression, train_random_forest
-from pipeline.load_data import ensure_raw_data, load_raw
+from pipeline.csv_export import write_report
+from pipeline.limits import limit_ingest
+from pipeline.load_data import ensure_raw_data
 from pipeline.preprocess import (
     build_preprocessor,
     fit_transform_train,
@@ -57,8 +59,7 @@ def main(config_path: Path | None = None) -> dict:
 
     paths = cfg["paths"]
     raw_path = ROOT / paths["raw_csv"]
-    ensure_raw_data(raw_path, paths.get("raw_download_url"))
-    df = load_raw(raw_path)
+    df = ensure_raw_data(raw_path, paths.get("raw_download_url"))
 
     forbidden = forbidden_columns_present(df, cfg.get("forbidden_feature_substrings", []))
     if forbidden:
@@ -224,8 +225,8 @@ def main(config_path: Path | None = None) -> dict:
 
     out_dir = ROOT / paths["output_dir"]
     out_dir.mkdir(parents=True, exist_ok=True)
-    pred_df.to_csv(out_dir / "predictions.csv", index=False)
-    dec_out.to_csv(out_dir / "decisions.csv", index=False)
+    write_report(pred_df, out_dir / "predictions.csv")
+    write_report(dec_out, out_dir / "decisions.csv")
     with open(out_dir / "metrics.json", "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2)
 
@@ -233,5 +234,6 @@ def main(config_path: Path | None = None) -> dict:
 
 
 if __name__ == "__main__":
+    limit_ingest()
     main()
     print("OK: wrote outputs/predictions.csv, outputs/decisions.csv, outputs/metrics.json")
