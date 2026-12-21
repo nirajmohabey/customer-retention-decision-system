@@ -3,7 +3,7 @@
 paths:
   raw_csv: data/raw/Telco-Customer-Churn.csv
   output_dir: outputs
-  raw_download_url: https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv
+  raw_download_url: https://raw.githubusercontent.com/nirajmohabey/customer-retention-decision-system/814bc55c34d20caf4132447264c553f308f8c102/data/raw/Telco-Customer-Churn.csv
 
 random_seed: 42
 

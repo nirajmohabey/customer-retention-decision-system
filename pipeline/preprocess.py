@@ -51,7 +51,7 @@ def build_preprocessor(X_train: pd.DataFrame) -> ColumnTransformer:
         steps=[
             (
                 "onehot",
-                OneHotEncoder(handle_unknown="ignore", sparse_output=False, max_categories=50),
+                OneHotEncoder(handle_unknown="ignore", sparse_output=True, max_categories=50),
             ),
         ]
     )

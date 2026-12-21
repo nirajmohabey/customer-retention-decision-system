@@ -22,7 +22,9 @@ Validation: `python scripts/validate_pipeline.py`
 
 ## 4. Data (leakage-free)
 
-- **Source**: IBM-style `Telco-Customer-Churn.csv` (downloaded automatically if missing; URL in `configs/default.yaml`). Schema includes demographics, services, contract, billing—**no** vendor “Churn Score”, **no** post-hoc “Churn Reason”, **no** duplicate label columns.
+- The checked-in IBM Telco sample is the reviewed baseline. A missing file can be restored from the pinned Git commit in `configs/default.yaml`. The loader accepts the committed CSV and its Windows checkout by SHA-256. For a planned dataset update, independently review its contents and schema, then change the immutable URL and matching digests in `pipeline/load_data.py` together.
+- The loader accepts up to 2 MiB, 10,000 rows, the original 21 columns and 128 characters per field. Customer IDs must contain four digits, a hyphen and five uppercase letters. Both churn labels must be present. The projected feature budget is 32 MiB including oversampling. The command-line run allows 5 CPU minutes, 10 elapsed minutes and 6 GiB of process memory. Unix additionally caps each output file at 32 MiB.
+- Both report CSVs prefix text that starts with spreadsheet operators, whitespace or control characters with an apostrophe. Numeric model outputs remain numeric.
 - **Hard guard**: If columns matching configured leakage substrings appear, the run **aborts** (extended dumps must be cleaned before use).
 - **Target**: `Churn` → `y ∈ {0,1}`. **Excluded from features**: `customerID`, `Churn`.
 
