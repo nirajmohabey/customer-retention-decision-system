@@ -87,7 +87,8 @@ def main(config_path: Path | None = None) -> dict:
     y_val = spl["y_val"].to_numpy()
     y_test = spl["y_test"].to_numpy()
 
-    if cfg.get("smote", {}).get("enabled", True):
+    use_smote = cfg.get("smote", {}).get("enabled", True)
+    if use_smote:
         sm = SMOTE(
             random_state=seed,
             sampling_strategy=cfg.get("smote", {}).get("sampling_strategy", "auto"),
@@ -151,6 +152,7 @@ def main(config_path: Path | None = None) -> dict:
         grid_steps=int(dec["grid_steps"]),
     )
 
+    first_offer = t1 if t1 is not None else t2
     metrics = {
         "random_seed": seed,
         "primary_model": primary_name,
@@ -165,7 +167,7 @@ def main(config_path: Path | None = None) -> dict:
         "leakage_checks": {
             "forbidden_columns_scanned": cfg.get("forbidden_feature_substrings", []),
             "preprocessing_fit_on": "train_only",
-            "smote_applied_to": "train_only_after_preprocessing",
+            "smote_applied_to": "train_only_after_preprocessing" if use_smote else "disabled",
             "split_order": "stratified_train_val_test_before_fit",
         },
         "validation": {
@@ -184,9 +186,12 @@ def main(config_path: Path | None = None) -> dict:
             "classification_at_fbeta_threshold": classification_metrics_at_threshold(
                 y_test, p_test, t_fb
             ),
+            "classification_at_any_intervention": classification_metrics_at_threshold(
+                y_test, p_test, first_offer
+            ) if first_offer is not None else None,
             "classification_at_t2_high_tier": classification_metrics_at_threshold(
                 y_test, p_test, t2
-            ),
+            ) if t2 is not None else None,
             "calibration": compute_calibration_bins(y_test, p_test, n_bins=10),
             "ranking_scores": roc_pr_scalar_summary(y_test, p_test),
         },
@@ -228,7 +233,7 @@ def main(config_path: Path | None = None) -> dict:
     write_report(pred_df, out_dir / "predictions.csv")
     write_report(dec_out, out_dir / "decisions.csv")
     with open(out_dir / "metrics.json", "w", encoding="utf-8") as f:
-        json.dump(metrics, f, indent=2)
+        json.dump(metrics, f, indent=2, allow_nan=False)
 
     return metrics
 

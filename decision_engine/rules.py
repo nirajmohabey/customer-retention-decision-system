@@ -1,11 +1,11 @@
-"""Three-tier retention policy from calibrated risk scores."""
+"""Optional retention actions from model risk scores."""
 
 from __future__ import annotations
 
 import pandas as pd
 
 
-def assign_tiers(proba: pd.Series | list, t1: float, t2: float) -> pd.DataFrame:
+def assign_tiers(proba: pd.Series | list, t1: float | None, t2: float | None) -> pd.DataFrame:
     """
     Low: no proactive spend.
     Medium: light marketing / offer.
@@ -14,9 +14,17 @@ def assign_tiers(proba: pd.Series | list, t1: float, t2: float) -> pd.DataFrame:
     p = pd.Series(proba, dtype=float)
     tier = pd.Series(index=p.index, dtype=object)
     action = pd.Series(index=p.index, dtype=object)
-    mask_low = p < t1
-    mask_mid = (p >= t1) & (p < t2)
-    mask_high = p >= t2
+    if not p.between(0, 1).all():
+        raise ValueError("Risk scores must be finite probabilities")
+    if t1 is not None and not 0 <= t1 <= 1:
+        raise ValueError("Invalid marketing threshold")
+    if t2 is not None and not 0 <= t2 <= 1:
+        raise ValueError("Invalid retention threshold")
+    if t1 is not None and t2 is not None and t1 >= t2:
+        raise ValueError("Marketing must start below the high tier")
+    mask_high = p >= t2 if t2 is not None else pd.Series(False, index=p.index)
+    mask_mid = (p >= t1) & ~mask_high if t1 is not None else pd.Series(False, index=p.index)
+    mask_low = ~(mask_mid | mask_high)
     tier.loc[mask_low] = "low_risk"
     tier.loc[mask_mid] = "medium_risk"
     tier.loc[mask_high] = "high_risk"

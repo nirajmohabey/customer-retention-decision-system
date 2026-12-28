@@ -6,7 +6,7 @@ Compare logistic regression and random forest on customer churn data, then choos
 
 ## 2. Problem
 
-Telecom subscription businesses lose margin when customers leave. The operational question is not “what is AUC?” but **which customers to touch, with which program, under a budget**. This project frames the task as **retention resource allocation**: convert model scores into **no action**, **marketing campaign**, or **retention program** recommendations, with **cost and upside modeled explicitly** (illustrative numbers in config).
+The model compares the expected value of an intervention with its cost. It uses illustrative assumptions and has no hard spending cap.
 
 ## 3. System overview
 
@@ -20,7 +20,7 @@ Raw CSV → stratified split → preprocess (fit on train only)
 Entry point: `python run.py`  
 Validation: `python scripts/validate_pipeline.py`
 
-## 4. Data (leakage-free)
+## 4. Data and leakage checks
 
 - The checked-in IBM Telco sample is the reviewed baseline. A missing file can be restored from the pinned Git commit in `configs/default.yaml`. The loader accepts the committed CSV and its Windows checkout by SHA-256. For a planned dataset update, independently review its contents and schema, then change the immutable URL and matching digests in `pipeline/load_data.py` together.
 - The loader accepts up to 2 MiB, 10,000 rows, the original 21 columns and 128 characters per field. Customer IDs must contain four digits, a hyphen and five uppercase letters. Both churn labels must be present. The projected feature budget is 32 MiB including oversampling. The command-line run allows 5 CPU minutes, 10 elapsed minutes and 6 GiB of process memory. Unix additionally caps each output file at 32 MiB.
@@ -41,14 +41,14 @@ Reported on **held-out test** (thresholds frozen from validation):
 
 - ROC-AUC, average precision (ranking quality).
 - At **Fβ-optimal threshold** (β from config, tuned on validation; **not** fixed at 0.5): precision, recall, F1, accuracy, confusion matrix.
-- At **t₂** (high-risk tier boundary): same metrics for “alert / high-touch” slice.
+- `classification_at_any_intervention` measures who would actually be contacted. It is null when no offer is enabled. High-tier metrics are null when that intervention is disabled.
 - **Calibration**: 10-bin reliability table (`mean_predicted_prob` vs `fraction_positives`) in `metrics.json`.
 
 Figures are not claimed to be “publication plots”; numbers are in JSON for auditability.
 
 ## 7. Decision logic
 
-Risk score `p = P(churn | x)`:
+The table shows both actions enabled. The model score `p` orders customers by risk. SMOTE changes the training class balance, so these scores may need calibration before use as churn probabilities.
 
 | Condition | Tier | Action |
 |-----------|------|--------|
@@ -57,6 +57,10 @@ Risk score `p = P(churn | x)`:
 | `p ≥ t₂` | high | `retention_program` |
 
 `t₁`, `t₂` are chosen by **grid search on validation** to maximize **net benefit per customer** under the same P&L rules as `business_portfolio_summary_test` in `metrics.json` (intervention costs vs modeled incremental value on **observed churners** only—see limitations).
+
+For compatibility, `risk_tier` labels the action band. Even a high score is in the no-action band when both offers are disabled. Use `churn_proba` for the underlying model score and `recommended_action` for the contact decision.
+
+The search compares both offers together, either offer alone and no intervention. Ties favor lower spend and then fewer enabled offers. A null threshold (blank in CSV) disables the associated action even at a score of 1. With one offer enabled, everyone below its threshold gets no action. With the sample assumptions, a would-be churner yields $40 after marketing and $23 after the high-touch offer. For a customer who stays, the respective costs are $12 and $120. A high predicted risk alone cannot justify the expensive offer.
 
 ## 8. Business impact
 
@@ -76,7 +80,7 @@ Current run (seed **42**, subject to data version) yields approximately:
 - **F1 ~0.61** at validation-tuned threshold **0.62** (not 0.5).
 - **Primary model** may be logistic regression or random forest depending on validation AP—**no fixed winner is hard-coded**.
 
-Performance is **strong for a tabular benchmark** but **not** “elite accuracy”; the portfolio value here is **correctness + decision layer + economics**, not leaderboard chasing.
+On the 1,409 held-out customers, the original policy selected 530 marketing offers and 127 high-touch offers. The revised validation search chose marketing alone at a score of 0.419565. It recommended 657 contacts and 752 cases of no action. The separate F1 cutoff of 0.62 is for classifier evaluation. The same predictions gave $7,884 in modeled spend and $8,652 in modeled net benefit, compared with $21,600 and $3,581 previously. These amounts depend on the assumed intervention effects.
 
 ## 10. Limitations
 
@@ -106,7 +110,8 @@ requirements.txt
 ### Commands
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt pytest
+python -m pytest -q
 python run.py
 python scripts/validate_pipeline.py
 ```

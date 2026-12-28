@@ -34,8 +34,7 @@ models:
 
 threshold_search:
   grid_size: 101  # thresholds in [0, 1]
-  # Primary objective for picking operating point on validation (before tiering)
-  objective: expected_value  # or f_beta with beta below
+  # F-beta sets a separate classification cutoff. Offer selection uses modeled net value.
   f_beta_beta: 1.0
 
 # Business assumptions ($) — documented in README; replace with finance-approved numbers
@@ -48,8 +47,7 @@ business:
   delta_retain_prob_high: 0.22
 
 decision:
-  # Tier boundaries are learned on validation via grid search (t1 < t2)
-  # Initial search bounds (algorithm refines)
+  # Each offer can be disabled. When both are enabled t1 must be below t2.
   t1_min: 0.05
   t1_max: 0.55
   t2_min: 0.15
